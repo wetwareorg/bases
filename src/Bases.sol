@@ -124,7 +124,7 @@ contract Bases is ERC721 {
         return string(out);
     }
 
-    /// @notice The token as a `tmap1` tensor map of kind `token` (wetware-hq/web contract §14): five named tensors
+    /// @notice The token as a `tmap1` tensor map of kind `token` (wetwareorg/web contract §14): five named tensors
     ///         with TensorFlow DataType codes, names ascending. `sha256` of these bytes is the token's tensor root.
     ///         Roots and counts only, never a base: head, id, root are uint8 [32] / [16] / [32]; length, prints uint64 [].
     function tensorOf(uint256 id) external view returns (bytes memory) {
