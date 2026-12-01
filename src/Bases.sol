@@ -2,6 +2,7 @@
 pragma solidity 0.8.24;
 
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
+import {ISP1Verifier} from "./ISP1Verifier.sol";
 
 /// @title Bases: synthetic chromosomes as ERC-721 tokens.
 /// @notice One token is one chromosome. Its sequence is fixed once committed at mint: the chain stores
@@ -20,14 +21,34 @@ contract Bases is ERC721 {
     uint256 public constant MIN_COMMIT_AGE = 1 minutes;
     /// @notice A sealed commit older than this can no longer be revealed.
     uint256 public constant MAX_COMMIT_AGE = 1 days;
+    /// @notice Frozen `join-semilattice::DAH` (`%og-dah/1`) protocol version and 112-byte `O(x)` length.
+    uint32 public constant DAH_VERSION = 2;
+    uint256 public constant OX_LEN = 112;
+
+    address public immutable criticAuthority;
+    ISP1Verifier public sp1Verifier;
+    bytes32 public latestDahRoot;
+    uint64 public latestDahMaxRank;
 
     string private _wiki;
     mapping(uint256 => Chromosome) private _chromosomes;
     mapping(address => mapping(bytes32 => uint256)) private _commits;
+    mapping(bytes32 => bool) public allowedCriticVKeys;
+    mapping(bytes32 => bool) public anchoredDahRoots;
 
     event Sealed(bytes32 indexed seal, address indexed by);
     event Committed(uint256 indexed id, bytes32 root, uint64 length);
     event Polymerized(uint256 indexed id, address indexed by, bytes32 receipt, uint64 prints, bytes32 head);
+    event CriticVerifierSet(address indexed verifier);
+    event CriticVKeySet(bytes32 indexed vkey, bool allowed);
+    event DahAnchored(
+        bytes32 indexed vkey,
+        uint32 observerTag,
+        bytes32 prevRoot,
+        bytes32 deltaRoot,
+        bytes32 indexed nextRoot,
+        uint64 maxRank
+    );
 
     error EmptySequence();
     error EmptyReceipt();
@@ -36,10 +57,16 @@ contract Bases is ERC721 {
     error UnknownSeal(bytes32 seal);
     error SealTooNew(bytes32 seal, uint256 revealableAt);
     error SealExpired(bytes32 seal);
+    error UnauthorizedCriticAuthority(address caller);
+    error VerifierNotSet();
+    error InvalidCriticVKey(bytes32 vkey);
+    error InvalidPublicValuesLength(uint256 length);
+    error InvalidDahVersion(uint32 version);
 
     /// @param wiki URI prefix for token metadata, e.g. "https://helix.example/wiki/dna:".
     constructor(string memory wiki) ERC721("Bases", "BASES") {
         _wiki = wiki;
+        criticAuthority = msg.sender;
     }
 
     /// @notice The seal a minter commits before revealing: it binds the caller, recipient, root, length and a secret.
@@ -152,5 +179,47 @@ contract Bases is ERC721 {
     function tokenURI(uint256 id) public view override returns (string memory) {
         _requireOwned(id);
         return string.concat(_wiki, locus(id));
+    }
+
+    /// @notice Pin the external SP1 BN254 Groth16 verifier contract.
+    function setCriticVerifier(ISP1Verifier verifier) external {
+        if (msg.sender != criticAuthority) revert UnauthorizedCriticAuthority(msg.sender);
+        if (address(verifier) == address(0)) revert VerifierNotSet();
+        sp1Verifier = verifier;
+        emit CriticVerifierSet(address(verifier));
+    }
+
+    /// @notice Add or revoke an allowlisted SP1 Critic program verification key (`CRITIC_VKEY`).
+    function setCriticVKey(bytes32 vkey, bool allowed) external {
+        if (msg.sender != criticAuthority) revert UnauthorizedCriticAuthority(msg.sender);
+        if (vkey == bytes32(0)) revert InvalidCriticVKey(vkey);
+        allowedCriticVKeys[vkey] = allowed;
+        emit CriticVKeySet(vkey, allowed);
+    }
+
+    /// @notice Verify a Critic SP1 Groth16 proof over the 112-byte `O(x)` public values and anchor `nextRoot`.
+    function anchorDah(bytes32 programVKey, bytes calldata publicValues, bytes calldata proofBytes)
+        external
+        returns (bytes32 nextRoot)
+    {
+        ISP1Verifier verifier = sp1Verifier;
+        if (address(verifier) == address(0)) revert VerifierNotSet();
+        if (!allowedCriticVKeys[programVKey]) revert InvalidCriticVKey(programVKey);
+        if (publicValues.length != OX_LEN) revert InvalidPublicValuesLength(publicValues.length);
+
+        uint32 version = uint32(bytes4(publicValues[0:4]));
+        if (version != DAH_VERSION) revert InvalidDahVersion(version);
+        uint32 observerTag = uint32(bytes4(publicValues[4:8]));
+        bytes32 prevRoot = bytes32(publicValues[8:40]);
+        bytes32 deltaRoot = bytes32(publicValues[40:72]);
+        nextRoot = bytes32(publicValues[72:104]);
+        uint64 maxRank = uint64(bytes8(publicValues[104:112]));
+
+        verifier.verifyProof(programVKey, publicValues, proofBytes);
+
+        anchoredDahRoots[nextRoot] = true;
+        latestDahRoot = nextRoot;
+        latestDahMaxRank = maxRank;
+        emit DahAnchored(programVKey, observerTag, prevRoot, deltaRoot, nextRoot, maxRank);
     }
 }
