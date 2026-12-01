@@ -268,7 +268,7 @@ function check(mint: Account<Mint>, p: Provenance, md: ReturnType<typeof metadat
   if (got !== JSON.stringify(md.fields)) fail(`fields are ${got}`);
 }
 
-/** A chromosome as a `tmap1` tensor map of kind `token` (wetware-hq/web contract §14), byte for byte what
+/** A chromosome as a `tmap1` tensor map of kind `token` (wetwareorg/web contract §14), byte for byte what
  *  `Bases.tensorOf` returns: head, id, root as uint8 tensors; length, prints as uint64 scalars. No base. */
 export function tokenTensor(c: { id: bigint; root: string; length: bigint; prints: bigint; head: string }): Buffer {
   const bytes32 = (h: string, n = 32) => {

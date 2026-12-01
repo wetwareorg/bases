@@ -35,7 +35,7 @@ contract BasesTest is Test {
         return _mintAs(to, to, ROOT, 4);
     }
 
-    /// tmap1 bytes of the minted ROOT token, written by wetware-hq/web ref/tensor.py `pack`, and their sha256.
+    /// tmap1 bytes of the minted ROOT token, written by wetwareorg/web ref/tensor.py `pack`, and their sha256.
     bytes constant TENSOR =
         hex"746d61703105746f6b656e05000468656164040120000000df47caf7386c472bb184f0f24c1728b80ddb649513a36a58aa53e2622c2b5a8e026964040110000000df47caf7386c472bb184f0f24c1728b8066c656e67746817000400000000000000067072696e74731700000000000000000004726f6f74040120000000df47caf7386c472bb184f0f24c1728b80ddb649513a36a58aa53e2622c2b5a8e";
     bytes32 constant TENSOR_ROOT = 0x09901c6e1cf5a24598dbcaa6d2a6e1b1fa4b1a37928a11c9df72f4782e2b4887;
