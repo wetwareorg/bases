@@ -1,3 +1,7 @@
+> **DEPRECATED & ARCHIVED.** This repository is deprecated as part of the wetware stack convergence onto the 7-repo **Reactor Networking Protocol** (`P == NP`, HOTL): [`catalog`](https://github.com/wetwareorg/catalog) · [`web`](https://github.com/wetwareorg/web) · [`helix`](https://github.com/wetwareorg/helix) · [`janeway`](https://github.com/wetwareorg/janeway) · [`popper`](https://github.com/wetwareorg/popper) · [`procedure`](https://github.com/wetwareorg/procedure) · [`research`](https://github.com/wetwareorg/research).
+>
+> Superseded by [`wetwareorg/catalog`](https://github.com/wetwareorg/catalog) (`git/1`, `bit/1`) and [`wetwareorg/helix`](https://github.com/wetwareorg/helix) (`msg/1`). Unowned transcripts and verdicts travel over `msg/1` without separate relay/asset repos.
+
 # bases
 
 **Unowned sequence announcements and print transcripts.** Bases records a sequence digest and its length in bases, then links it to `loop1` read-back receipts. Receipts are commitments to observations, not proof that a print happened. See [`DISCLAIMER`](DISCLAIMER).
