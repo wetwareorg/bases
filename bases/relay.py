@@ -10,6 +10,7 @@ from .transcript import announcement, print_delta
 
 ANNOUNCE = "bases/announce"
 PRINT = "bases/print"
+MAX_PRINT_BYTES = 1 << 20
 
 
 class Relay:
@@ -41,19 +42,30 @@ class Relay:
 
     def announce(self, root, length, stamp):
         vertex = announcement(root, length)
-        return self._submit(ANNOUNCE, vertex.vid(), git1.Graph((vertex,)), stamp)
+        return self._submit(ANNOUNCE, stamp, lambda: (vertex.vid(), git1.Graph((vertex,))))
 
     def record_print(self, loop, stamp):
-        delta = print_delta(loop)
-        return self._submit(PRINT, delta.edges[0].eid(), delta, stamp)
+        def prepare():
+            if not isinstance(loop, bytes):
+                raise Refusal("bad_loop")
+            if len(loop) > MAX_PRINT_BYTES:
+                raise Refusal("print_too_large")
+            delta = print_delta(loop)
+            return delta.edges[0].eid(), delta
 
-    def _submit(self, scope, payload, delta, stamp):
+        return self._submit(PRINT, stamp, prepare)
+
+    def _submit(self, scope, stamp, prepare):
         with self._lock:
             pending = self._challenges[scope]
             spent = set()
-            code = bit1.verify(stamp, self._minima[scope], pending, spent, scope=scope, payload=payload)
+            code = bit1.verify(stamp, self._minima[scope], pending.keys(), spent, scope=scope)
             if code:
                 raise Refusal(code)
+            stamped_payload = bytes.fromhex(stamp["payload"])
+            payload, delta = prepare()
+            if payload != stamped_payload:
+                raise Refusal("stamp_mismatch")
             self._graph = git1.join(self._graph, delta)
             for challenge in spent:
                 del pending[challenge]

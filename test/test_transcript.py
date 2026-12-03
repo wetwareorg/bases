@@ -3,9 +3,10 @@ import sys
 import unittest
 from hashlib import sha256
 from pathlib import Path
+from unittest.mock import patch
 
 from bases import bit1, git1
-from bases.relay import ANNOUNCE, PRINT, Relay
+from bases.relay import ANNOUNCE, MAX_PRINT_BYTES, PRINT, Relay
 from bases.transcript import announcement, print_delta, read_fasta, read_loop, sequence_root
 
 WEB = Path(__file__).resolve().parents[1] / ".fixtures" / "web"
@@ -118,6 +119,30 @@ class RelayAdmission(unittest.TestCase):
         self.relay.record_print(self.loop, postage)
         with self.assertRaisesRegex(git1.Refusal, "^stale_challenge$"):
             self.relay.record_print(self.loop, postage)
+
+    def test_unverified_postage_never_reaches_the_print_parser(self):
+        wrong_scope = stamp(self.relay, ANNOUNCE, self.eid, 8)
+        challenge = self.relay.issue_challenge(PRINT)
+        weak = bit1.mint(PRINT, self.eid, challenge, 7)
+        counter = next(i for i in range(256)
+                       if bit1.leading_zero_bits(bit1.work(PRINT, self.eid, challenge, i)) < 8)
+        bad_work = dict(weak, counter=counter, bits=8)
+        with patch("bases.relay.print_delta") as parse:
+            for postage, code in ((None, "bad_stamp"), ({"scope": PRINT}, "bad_stamp"),
+                                  (wrong_scope, "stale_challenge"), (weak, "weak_stamp"),
+                                  (bad_work, "stamp_mismatch")):
+                with self.subTest(code=code), self.assertRaisesRegex(git1.Refusal, f"^{code}$"):
+                    self.relay.record_print(self.loop, postage)
+            parse.assert_not_called()
+
+    def test_oversized_print_is_not_parsed_and_does_not_spend_postage(self):
+        self.announce(self.relay)
+        postage = stamp(self.relay, PRINT, self.eid, 8)
+        with patch("bases.relay.print_delta") as parse:
+            with self.assertRaisesRegex(git1.Refusal, "^print_too_large$"):
+                self.relay.record_print(b" " * (MAX_PRINT_BYTES + 1), postage)
+            parse.assert_not_called()
+        self.assertEqual(self.relay.record_print(self.loop, postage), self.eid)
 
     def test_invalid_print_does_not_consume_the_challenge(self):
         postage = stamp(self.relay, PRINT, self.eid, 8)

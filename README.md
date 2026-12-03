@@ -22,7 +22,7 @@ Use `bases.relay.Relay` at an unauthenticated write boundary. The transport and 
 
 1. Ask the receiver for `issue_challenge(scope)`, where scope is `bases/announce` or `bases/print`. Each scope retains at most `max_pending_per_scope` outstanding challenges (default 1,024); at capacity, the next issuance evicts that scope's oldest challenge.
 2. Make a stamp with `bases.bit1.mint(scope, payload, challenge, bits)`, using the receiver's minimum for that scope. The payload is the announcement's `vid()` or the print linkage's `eid()`, respectively. Use `transcript.announcement(root, length)` and `transcript.print_delta(loop_bytes)` to prepare these objects.
-3. Call `relay.announce(root, length, stamp)` or `relay.record_print(loop_bytes, stamp)`. A successful submission returns its payload identifier and consumes the challenge; refused submissions do not mutate the graph or spend the challenge.
+3. Call `relay.announce(root, length, stamp)` or `relay.record_print(loop_bytes, stamp)`. The receiver verifies postage before parsing a loop, rejects loops over 1 MiB as `print_too_large`, and checks that the stamp names the actual payload. A successful submission returns its payload identifier and consumes the challenge; refused submissions do not mutate the graph or spend the challenge.
 
 [bit/1](https://github.com/wetwareorg/catalog/blob/3606bcf1c4b527dbc6f1261fe45f3a6692b38bd7/systems/bit-1.md) postage is admission work only. No stamps, challenge data, or difficulty settings enter the transcript. Replicas can join admitted graphs with `git1.join` without redoing admission work.
 
