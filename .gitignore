@@ -1,5 +1,4 @@
-out/
-cache/
-broadcast/*/31337/
 .env
-solana/node_modules/
+.fixtures/
+.venv/
+__pycache__/
