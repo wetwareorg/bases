@@ -1,5 +1,6 @@
 """Receiver-side postage at unauthenticated Bases write edges."""
 
+from collections import OrderedDict
 from secrets import token_bytes
 from threading import Lock
 
@@ -12,11 +13,14 @@ PRINT = "bases/print"
 
 
 class Relay:
-    def __init__(self, *, announce_bits, print_bits):
+    def __init__(self, *, announce_bits, print_bits, max_pending_per_scope=1024):
         self._minima = {ANNOUNCE: announce_bits, PRINT: print_bits}
         if not all(git1.uint(bits, 255) for bits in self._minima.values()):
             raise ValueError("minimum must be a u8")
-        self._challenges = {scope: set() for scope in self._minima}
+        if type(max_pending_per_scope) is not int or max_pending_per_scope <= 0:
+            raise ValueError("max_pending_per_scope must be a positive integer")
+        self._max_pending_per_scope = max_pending_per_scope
+        self._challenges = {scope: OrderedDict() for scope in self._minima}
         self._graph = git1.Graph()
         self._lock = Lock()
 
@@ -30,7 +34,9 @@ class Relay:
             challenge = token_bytes(32)
             while challenge in issued:
                 challenge = token_bytes(32)
-            issued.add(challenge)
+            if len(issued) == self._max_pending_per_scope:
+                issued.popitem(last=False)
+            issued[challenge] = None
             return challenge
 
     def announce(self, root, length, stamp):
@@ -49,5 +55,6 @@ class Relay:
             if code:
                 raise Refusal(code)
             self._graph = git1.join(self._graph, delta)
-            pending.difference_update(spent)
+            for challenge in spent:
+                del pending[challenge]
             return payload

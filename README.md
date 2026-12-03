@@ -20,7 +20,7 @@ Graph joins are vertex-map and edge-set union. They validate references against 
 
 Use `bases.relay.Relay` at an unauthenticated write boundary. The transport and persistence are left to the caller. The supplied relay maintains one in-memory graph and a single-use challenge registry; share the same receiver instance for challenge issuance and submission.
 
-1. Ask the receiver for `issue_challenge(scope)`, where scope is `bases/announce` or `bases/print`.
+1. Ask the receiver for `issue_challenge(scope)`, where scope is `bases/announce` or `bases/print`. Each scope retains at most `max_pending_per_scope` outstanding challenges (default 1,024); at capacity, the next issuance evicts that scope's oldest challenge.
 2. Make a stamp with `bases.bit1.mint(scope, payload, challenge, bits)`, using the receiver's minimum for that scope. The payload is the announcement's `vid()` or the print linkage's `eid()`, respectively. Use `transcript.announcement(root, length)` and `transcript.print_delta(loop_bytes)` to prepare these objects.
 3. Call `relay.announce(root, length, stamp)` or `relay.record_print(loop_bytes, stamp)`. A successful submission returns its payload identifier and consumes the challenge; refused submissions do not mutate the graph or spend the challenge.
 

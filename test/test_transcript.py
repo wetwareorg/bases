@@ -89,6 +89,18 @@ class RelayAdmission(unittest.TestCase):
     def announce(self, relay):
         return relay.announce(self.root, 4, stamp(relay, ANNOUNCE, self.vid, 4))
 
+    def test_evicts_oldest_outstanding_challenge_per_scope(self):
+        relay = Relay(announce_bits=4, print_bits=8, max_pending_per_scope=2)
+        first = stamp(relay, ANNOUNCE, self.vid, 4)
+        second = stamp(relay, ANNOUNCE, self.vid, 4)
+        receipt = stamp(relay, PRINT, self.eid, 8)
+        third = stamp(relay, ANNOUNCE, self.vid, 4)
+        with self.assertRaisesRegex(git1.Refusal, "^stale_challenge$"):
+            relay.announce(self.root, 4, first)
+        relay.announce(self.root, 4, second)
+        relay.announce(self.root, 4, third)
+        relay.record_print(self.loop, receipt)
+
     def test_stamps_are_bound_to_scope_and_payload_and_single_use(self):
         with self.assertRaisesRegex(git1.Refusal, "^bad_stamp$"):
             self.relay.announce(self.root, 4, None)
